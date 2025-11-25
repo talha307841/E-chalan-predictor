@@ -19,9 +19,3 @@ fun EChalanApp() {
     }
 }
 
-@Composable
-fun MapScreen() {
-    // TODO: Implement map view with camera overlays
-    // Placeholder for now
-}
-
