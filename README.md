@@ -74,7 +74,7 @@ See [CONTRIBUTING.md](./docs/CONTRIBUTING.md) for guidelines.
 
 ## 📄 License
 
-[Add license]
+MTY Consultency
 
 ## 🔗 Links
 
