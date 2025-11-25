@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">E-Chalan</string>
+    <string name="location_permission_rationale">E-Chalan needs location access to track your position and warn you about nearby cameras. Location data is only used locally and for telemetry (if enabled).</string>
+    <string name="background_location_rationale">Background location is required to provide alerts even when the app is not open.</string>
+</resources>
+

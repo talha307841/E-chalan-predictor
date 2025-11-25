@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>E-Chalan needs location access to track your position and warn you about nearby cameras. Location data is only used locally and for telemetry (if enabled).</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>Background location is required to provide alerts even when the app is not open.</string>
+    <key>NSUserNotificationsUsageDescription</key>
+    <string>E-Chalan needs notification permission to alert you about nearby cameras.</string>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>location</string>
+    </array>
+</dict>
+</plist>
+

@@ -1,0 +1,259 @@
+openapi: 3.0.3
+info:
+  title: E-Chalan API
+  description: Predictive safety system for challan zone alerts
+  version: 0.1.0
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development server
+  - url: https://api.echalan.com/api/v1
+    description: Production server
+
+paths:
+  /cameras:
+    get:
+      summary: Get cameras in bounding box
+      description: Returns GeoJSON FeatureCollection of cameras intersecting the bounding box
+      operationId: get_cameras
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Bounding box as lat1,lng1,lat2,lng2
+          example: "24.8,67.0,24.9,67.1"
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraCollection'
+        '400':
+          description: Invalid bbox format
+        '500':
+          description: Server error
+
+  /telemetry:
+    post:
+      summary: Submit telemetry data
+      description: Accepts batch of location points from mobile devices
+      operationId: submit_telemetry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetryRequest'
+      responses:
+        '200':
+          description: Telemetry ingested successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryResponse'
+        '500':
+          description: Server error
+
+  /model/latest:
+    get:
+      summary: Get latest model metadata
+      description: Returns version, download URL, and minimum app version
+      operationId: get_latest_model
+      responses:
+        '200':
+          description: Model metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelMetadata'
+
+  /report_camera:
+    post:
+      summary: Report a new camera
+      description: Submit a camera location report from users
+      operationId: report_camera
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CameraReport'
+      responses:
+        '200':
+          description: Report submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraReportResponse'
+        '500':
+          description: Server error
+
+components:
+  schemas:
+    CameraCollection:
+      type: object
+      properties:
+        type:
+          type: string
+          example: FeatureCollection
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/CameraGeoJSON'
+    
+    CameraGeoJSON:
+      type: object
+      properties:
+        type:
+          type: string
+          example: Feature
+        geometry:
+          type: object
+          properties:
+            type:
+              type: string
+              example: Point
+            coordinates:
+              type: array
+              items:
+                type: number
+              example: [67.0011, 24.8607]
+        properties:
+          $ref: '#/components/schemas/CameraResponse'
+    
+    CameraResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum: [speed, redlight, anpr, mobile]
+        lat:
+          type: number
+        lng:
+          type: number
+        radius_m:
+          type: integer
+        speed_limit_kmph:
+          type: integer
+        enforcement_hours:
+          type: string
+        source:
+          type: string
+        confidence:
+          type: number
+        last_verified:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    
+    TelemetryRequest:
+      type: object
+      required:
+        - device_hash
+        - trip_id
+        - points
+      properties:
+        device_hash:
+          type: string
+        trip_id:
+          type: string
+          format: uuid
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelemetryPointData'
+    
+    TelemetryPointData:
+      type: object
+      required:
+        - ts
+        - lat
+        - lng
+      properties:
+        ts:
+          type: string
+          format: date-time
+        lat:
+          type: number
+        lng:
+          type: number
+        speed_kmph:
+          type: number
+        heading:
+          type: number
+        accel:
+          type: number
+        extra:
+          type: object
+    
+    TelemetryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        points_ingested:
+          type: integer
+        message:
+          type: string
+    
+    ModelMetadata:
+      type: object
+      properties:
+        version:
+          type: string
+        hash:
+          type: string
+        download_url:
+          type: string
+        min_app_version:
+          type: string
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    
+    CameraReport:
+      type: object
+      required:
+        - lat
+        - lng
+        - type
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+        type:
+          type: string
+          enum: [speed, redlight, anpr, mobile]
+        speed_limit_kmph:
+          type: integer
+        photo_url:
+          type: string
+        notes:
+          type: string
+    
+    CameraReportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        report_id:
+          type: string
+          format: uuid
+        message:
+          type: string
+
