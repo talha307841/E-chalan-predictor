@@ -67,7 +67,12 @@ For GPU-accelerated training:
 
 ```bash
 docker build -t echalan-ml .
+
+# For GPU (requires NVIDIA GPU + Container Toolkit)
 docker run --gpus all -v $(pwd):/workspace echalan-ml python src/training.py
+
+# For CPU (if no NVIDIA GPU available)
+docker run -v $(pwd):/workspace echalan-ml python src/training.py
 ```
 
 ## Model Pipeline

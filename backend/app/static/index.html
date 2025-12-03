@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Chalan Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        #map {
+            height: 100vh;
+            width: 100%;
+        }
+
+        #controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            min-width: 250px;
+        }
+
+        h3 {
+            margin: 0 0 15px 0;
+            color: #333;
+        }
+
+        .status-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked+.slider {
+            background-color: #2196F3;
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(26px);
+        }
+
+        #connection-status {
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .online {
+            color: #4CAF50;
+        }
+
+        .offline {
+            color: #F44336;
+        }
+
+        .camera-count {
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="controls">
+        <h3>E-Chalan Predictor</h3>
+
+        <div class="status-row">
+            <span>Mode:</span>
+            <label class="switch">
+                <input type="checkbox" id="modeToggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="status-row">
+            <span>Status:</span>
+            <span id="connection-status" class="online">Online</span>
+        </div>
+
+        <div class="camera-count">
+            Cameras loaded: <span id="camCount">0</span>
+        </div>
+    </div>
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map').setView([24.8607, 67.0011], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        let markers = [];
+        let isOnline = true;
+
+        const toggle = document.getElementById('modeToggle');
+        const statusText = document.getElementById('connection-status');
+        const camCount = document.getElementById('camCount');
+
+        // Custom Icons
+        const camIcon = L.divIcon({
+            html: '<div style="background-color: #FF5722; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>',
+            className: 'custom-div-icon',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+        });
+
+        function updateStatusUI() {
+            if (isOnline) {
+                statusText.innerText = "Online";
+                statusText.className = "online";
+                fetchCameras();
+            } else {
+                statusText.innerText = "Offline Mode";
+                statusText.className = "offline";
+                // In offline mode, we keep existing markers but don't fetch new ones
+                // Or we could clear them to simulate "no connection" if desired.
+                // For this demo, we'll keep them to show "cached" data.
+            }
+        }
+
+        async function fetchCameras() {
+            if (!isOnline) return;
+
+            try {
+                const response = await fetch('/api/v1/cameras');
+                const cameras = await response.json();
+
+                // Clear existing
+                markers.forEach(m => map.removeLayer(m));
+                markers = [];
+
+                cameras.forEach(cam => {
+                    // Determine color based on status
+                    const isWorking = (cam.status === "active" || cam.status === "working");
+                    const color = isWorking ? "#4CAF50" : "#F44336"; // Green : Red
+
+                    const dynamicIcon = L.divIcon({
+                        html: `<div style="background-color: ${color}; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>`,
+                        className: 'custom-div-icon',
+                        iconSize: [16, 16],
+                        iconAnchor: [8, 8]
+                    });
+
+                    const marker = L.marker([cam.lat, cam.lng], { icon: dynamicIcon })
+                        .bindPopup(`<b>Camera #${cam.id}</b><br>Type: ${cam.type}<br>Status: <b style="color:${color}">${cam.status}</b>`)
+                        .addTo(map);
+                    markers.push(marker);
+                });
+
+                camCount.innerText = cameras.length;
+            } catch (err) {
+                console.error("Failed to fetch cameras", err);
+                if (isOnline) {
+                    statusText.innerText = "Error Connecting";
+                    statusText.className = "offline";
+                }
+            }
+        }
+
+        // Add Camera Feature
+        map.on('click', async (e) => {
+            if (!isOnline) {
+                alert("Cannot add cameras in Offline Mode. Please switch to Online.");
+                return;
+            }
+
+            const confirmed = confirm(`Add a speed camera here?\nLat: ${e.latlng.lat.toFixed(4)}\nLng: ${e.latlng.lng.toFixed(4)}`);
+            if (confirmed) {
+                try {
+                    const response = await fetch('/api/v1/cameras', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            lat: e.latlng.lat,
+                            lng: e.latlng.lng,
+                            type: 'speed_cam',
+                            status: 'active'
+                        })
+                    });
+
+                    if (response.ok) {
+                        fetchCameras(); // Refresh map
+                    } else {
+                        alert("Failed to add camera.");
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert("Error connecting to server.");
+                }
+            }
+        });
+
+        // Simulate Challan Feature
+        const simulateBtn = document.createElement('button');
+        simulateBtn.innerText = "Simulate Challan";
+        simulateBtn.style.marginTop = "10px";
+        simulateBtn.style.padding = "8px";
+        simulateBtn.style.width = "100%";
+        simulateBtn.style.cursor = "pointer";
+        simulateBtn.onclick = async () => {
+            if (!isOnline) { alert("Go Online first!"); return; }
+            try {
+                // Create a random challan nearby
+                const center = map.getCenter();
+                const lat = center.lat + (Math.random() - 0.5) * 0.01;
+                const lng = center.lng + (Math.random() - 0.5) * 0.01;
+
+                await fetch('/api/v1/challans', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lat, lng, vehicle_number: "TEST-" + Math.floor(Math.random() * 1000) })
+                });
+                alert("Challan Simulated! Watch for notification...");
+            } catch (e) { console.error(e); }
+        };
+        document.getElementById('controls').appendChild(simulateBtn);
+
+        // Polling for Challans
+        let lastChallanCount = 0;
+        setInterval(async () => {
+            if (!isOnline) return;
+            try {
+                const res = await fetch('/api/v1/challans');
+                const challans = await res.json();
+
+                if (challans.length > lastChallanCount) {
+                    // New challan detected!
+                    const newChallan = challans[challans.length - 1];
+                    lastChallanCount = challans.length;
+
+                    // 1. Browser Notification
+                    if (Notification.permission === "granted") {
+                        new Notification("⚠️ New Challan Alert!", {
+                            body: `Vehicle ${newChallan.vehicle_number} fined at ${newChallan.timestamp}`,
+                            icon: "https://cdn-icons-png.flaticon.com/512/564/564619.png"
+                        });
+                    } else if (Notification.permission !== "denied") {
+                        Notification.requestPermission();
+                    }
+
+                    // 2. Map Marker
+                    L.marker([newChallan.lat, newChallan.lng], {
+                        icon: L.divIcon({
+                            html: '👮',
+                            className: 'challan-icon',
+                            iconSize: [24, 24]
+                        })
+                    }).bindPopup(`<b>CHALLAN ISSUED</b><br>Vehicle: ${newChallan.vehicle_number}`).addTo(map).openPopup();
+                }
+            } catch (e) { console.error(e); }
+        }, 3000);
+
+        // Request permission on load
+        if (Notification.permission !== "denied") {
+            Notification.requestPermission();
+        }
+
+        toggle.addEventListener('change', (e) => {
+            isOnline = e.target.checked;
+            updateStatusUI();
+        });
+
+        // Initial load
+        updateStatusUI();
+    </script>
+</body>
+
+</html>
