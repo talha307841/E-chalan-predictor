@@ -7,7 +7,8 @@ help:
 	@echo "  make logs    - View logs"
 	@echo "  make build   - Build services"
 	@echo "  make shell   - Open shell in backend container"
-	@echo "  make test    - Run tests"
+	@echo "  make test        - Run tests in Docker"
+	@echo "  make test-local  - Run tests locally (requires venv)"
 	@echo "  make clean   - Remove containers and volumes"
 
 up:
@@ -27,6 +28,14 @@ shell:
 
 test:
 	docker-compose exec backend pytest
+
+test-local:
+	@echo "Running tests in local virtual environment"
+	@if [ ! -d "venv" ]; then \
+		echo "❌ Virtual environment not found. Run: bash setup_tests.sh"; \
+		exit 1; \
+	fi
+	@. venv/bin/activate && pytest
 
 db-shell:
 	@docker exec -it $$(docker-compose ps -q db) psql -U echalan -d echalan
